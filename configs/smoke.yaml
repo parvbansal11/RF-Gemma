@@ -1,0 +1,29 @@
+seed: 7
+mmfi_root: data/synthetic_mmfi
+outputs_root: outputs/smoke
+frames_per_sequence: 12
+csi_shape: [3, 114, 10]
+n_joints: 17
+proactive_every_k: 3
+reactive_energy_delta: 0.12
+energy_alarm_threshold: 0.22
+reasoner: smoke
+ablation_track: hero
+synthetic:
+  environments: [E01, E02]
+  subjects_per_env: 2
+  actions: [A01, A13, A04, A05, A12]
+lora:
+  enabled: true
+  smoke_steps: 1
+  base_model: sshleifer/tiny-gpt2
+  rank: 8
+  alpha: 16
+  lr: 0.0002
+  max_seq_len: 128
+corpus:
+  max_items_per_seq: 4
+eval:
+  integrity: true
+demo:
+  launch: false

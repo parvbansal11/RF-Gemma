@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Environment / secrets
+.env
+*.key
+
+# MM-Fi dataset (CC BY-NC 4.0) — never commit raw data or any local copy
+E01/
+E0*/
+data/
+**/mmfi_real/
+**/wifi-csi/
+*.mat
+
+# Generated artifacts (scenes, reports, demo builds, derived renders)
+outputs/
+*.npy
+*.bin
+
+# OS
+.DS_Store

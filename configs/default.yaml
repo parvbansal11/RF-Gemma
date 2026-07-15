@@ -1,0 +1,14 @@
+seed: 42
+mmfi_root: data/synthetic_mmfi
+outputs_root: outputs
+frames_per_sequence: 16
+csi_shape: [3, 114, 10]
+n_joints: 17
+proactive_every_k: 4
+reactive_energy_delta: 0.15
+energy_alarm_threshold: 0.25
+reasoner: smoke
+ablation_track: hero
+demo:
+  host: 127.0.0.1
+  port: 7860

@@ -1,0 +1,26 @@
+# Phase 0 constitution locks — do not violate in hero path
+dataset: MM-Fi
+hero_modality: wifi-csi
+pose_verify: ground_truth_3d_17kp
+public_rgb_in_main_package: false
+hero_feeds_skeleton_to_model: false
+hero_feeds_anonymized_rgb: false
+allowed_modes:
+  - proactive
+  - reactive
+  - interrogative
+  - arbitration
+policies:
+  - suppress
+  - log
+  - escalate
+out_of_scope:
+  - live_hardware
+  - fire_sensing
+  - heart_rate_bpm
+  - csi_bench
+  - identity_product
+  - clinical_diagnosis
+  - autonomous_punishment
+adaptation_primary: lora_phase5
+license_note: MM-Fi CC-BY-NC-4.0

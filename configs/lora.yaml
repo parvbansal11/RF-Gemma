@@ -1,0 +1,18 @@
+# Phase 5 LoRA defaults (full Gemma run). Smoke overrides base_model.
+base_model: google/gemma-4-12b-it
+# For CPU smoke use: sshleifer/tiny-gpt2 via smoke.yaml
+rank: 32
+alpha: 64
+dropout: 0.05
+lr: 0.0001
+epochs: 1
+batch_size: 1
+grad_accum: 4
+max_seq_len: 512
+precision: fp32
+target_modules: [c_attn, c_proj, c_fc]
+# Gemma targets typically: q_proj k_proj v_proj o_proj gate_proj up_proj down_proj
+save_dir: outputs/lora_rf_gemma_v1
+train_split: cross_subject
+never_train_on_rgb: true
+never_feed_skeleton_in_hero: true
