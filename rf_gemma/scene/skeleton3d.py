@@ -64,3 +64,51 @@ def render_skeleton_strip(kp3d_seq: np.ndarray, out_dir: str | Path, stride: int
         p = render_skeleton_frame(kp3d_seq[t], out_dir / f"skel_{t:03d}.png")
         paths.append(p)
     return paths
+
+
+def render_skeleton_strip_tiled(
+    kp3d_seq: np.ndarray, path: str | Path, n_panels: int = 6, elev: float = 12, azim: float = -70
+) -> Path:
+    """Tile N timestamped 3D-KP point frames into ONE image (time L→R).
+
+    This is the ORACLE rolling-buffer input: the temporal evolution of the
+    ground-truth keypoints. Shared axis limits across panels so motion (a squat
+    dropping, an arm rising) is visible frame-to-frame. Points only (no bones —
+    MM-Fi joint order is undocumented).
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
+
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    seq = np.asarray(kp3d_seq, dtype=np.float32)
+    T = len(seq)
+    n_panels = max(1, min(n_panels, T))
+    idxs = np.linspace(0, T - 1, n_panels).astype(int)
+    allk = seq.reshape(-1, 3)
+    hx_all, hy_all, hz_all = allk[:, 0], allk[:, 2], -allk[:, 1]
+
+    def _lim(v):
+        lo, hi = float(v.min()), float(v.max())
+        pad = max(0.15, (hi - lo) * 0.15)
+        return lo - pad, hi + pad
+    xl, yl, zl = _lim(hx_all), _lim(hy_all), _lim(hz_all)
+
+    fig = plt.figure(figsize=(2.0 * n_panels, 2.4), dpi=100)
+    fig.patch.set_facecolor("#0b0f14")
+    for i, fi in enumerate(idxs):
+        ax = fig.add_subplot(1, n_panels, i + 1, projection="3d")
+        ax.set_facecolor("#0b0f14")
+        k = seq[fi]
+        hx, hy, hz = k[:, 0], k[:, 2], -k[:, 1]
+        ax.scatter(hx, hy, hz, c=hz, cmap="cool", s=26, edgecolors="#0b0f14", linewidths=0.4)
+        ax.set_xlim(*xl); ax.set_ylim(*yl); ax.set_zlim(*zl)
+        ax.view_init(elev=elev, azim=azim)
+        ax.set_xticks([]); ax.set_yticks([]); ax.set_zticks([])
+        ax.set_title(f"t{fi}", color="#94a3b8", fontsize=8)
+    fig.tight_layout(pad=0.1)
+    fig.savefig(path, facecolor=fig.get_facecolor())
+    plt.close(fig)
+    return path

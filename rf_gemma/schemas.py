@@ -86,7 +86,8 @@ class ScenePack(BaseModel):
     card: RFCard
     csi_spec_path: str
     csi_strip_paths: list[str] = Field(default_factory=list)
-    skeleton_path: str | None = None
+    skeleton_path: str | None = None          # single-frame render (UI audit panel)
+    skeleton_strip_path: str | None = None     # temporal KP strip (oracle rolling-buffer input)
     kp3d_path: str | None = None
     depth_path: str | None = None
     mmwave_path: str | None = None
@@ -97,8 +98,10 @@ class ScenePack(BaseModel):
     def hero_image_paths(self, track: AblationTrack = AblationTrack.HERO) -> list[str]:
         if track == AblationTrack.CARD_ONLY:
             return []
-        if track == AblationTrack.SKELETON_ORACLE and self.skeleton_path:
-            return [self.csi_spec_path, self.skeleton_path]
+        if track == AblationTrack.SKELETON_ORACLE:
+            oracle = self.skeleton_strip_path or self.skeleton_path
+            if oracle:
+                return [self.csi_spec_path, oracle]
         if track == AblationTrack.DEPTH and self.depth_path:
             return [self.csi_spec_path, self.depth_path]
         if track == AblationTrack.MMWAVE and self.mmwave_path:

@@ -26,3 +26,11 @@ outputs/
 
 # OS
 .DS_Store
+
+# --- Intentionally tracked showcase content (negations must stay last) ---
+# Curated MM-Fi excerpt (CC BY-NC 4.0, attributed in sample_data/README.md)
+!sample_data/
+!sample_data/**
+# GitHub Pages site (docs/ = live demo + README media)
+!docs/
+!docs/**

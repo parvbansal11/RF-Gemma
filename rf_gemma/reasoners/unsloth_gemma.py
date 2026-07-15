@@ -105,26 +105,44 @@ class UnslothGemmaReasoner(Reasoner):
         r.raise_for_status()
         return r.json()
 
-    def ensure_loaded(self) -> dict[str, Any]:
-        """Load the target model into the server if it is not already active."""
-        st = self.status()
-        loaded = set(st.get("loaded") or [])
-        if self.model in loaded and st.get("active_model") == self.model:
-            self._load_error = None
-            return st
-        # Load (idempotent on the server side). Blocks until weights are resident.
-        r = self._post("/load", {"model_path": self.model})
-        r.raise_for_status()
-        info = r.json()
-        if info.get("status") not in {"loaded", "already_loaded"} and not info.get("model"):
-            raise RuntimeError(f"unexpected /v1/load response: {info}")
-        if not info.get("is_vision", True):
-            raise RuntimeError(f"model {self.model} is not a vision model; cannot read CSI images")
-        self._load_error = None
-        return info
+    def ensure_loaded(self, retries: int = 3) -> dict[str, Any]:
+        """Load the target model into the server if it is not already active.
+
+        Retries transient failures (e.g. a 401 while the local Studio is briefly
+        re-authenticating) instead of latching unavailable on a one-time blip.
+        """
+        import time as _time
+
+        last: Exception | None = None
+        for attempt in range(retries):
+            try:
+                st = self.status()
+                loaded = set(st.get("loaded") or [])
+                if self.model in loaded and st.get("active_model") == self.model:
+                    self._load_error = None
+                    return st
+                r = self._post("/load", {"model_path": self.model})
+                r.raise_for_status()
+                info = r.json()
+                if info.get("status") not in {"loaded", "already_loaded"} and not info.get("model"):
+                    raise RuntimeError(f"unexpected /v1/load response: {info}")
+                if not info.get("is_vision", True):
+                    raise RuntimeError(f"model {self.model} is not a vision model")
+                self._load_error = None
+                return info
+            except Exception as e:  # noqa: BLE001
+                last = e
+                if attempt < retries - 1:
+                    _time.sleep(1.5)
+        raise last if last else RuntimeError("ensure_loaded failed")
 
     @property
     def available(self) -> bool:
+        if self._load_error is not None:
+            try:
+                self.ensure_loaded(retries=2)
+            except Exception as e:  # noqa: BLE001
+                self._load_error = str(e)
         return self._load_error is None
 
     # -------------------------------------------------------------- inference
@@ -180,6 +198,47 @@ class UnslothGemmaReasoner(Reasoner):
         content = msg.get("content") or ""
         reasoning = msg.get("reasoning_content") or ""
         return _parse_judgment(content, mode, reasoning, track)
+
+    def judge_from_images(
+        self, image_paths: list[str], mode: Mode, prompt: str, track: AblationTrack = AblationTrack.HERO
+    ) -> Judgment:
+        """Judge from an explicit list of images (temporal strips / skeleton strips)."""
+        if not self.available:
+            raise RuntimeError(f"Unsloth Gemma unavailable: {self._load_error}")
+        content: list[dict[str, Any]] = [{"type": "text", "text": f"{prompt}\n\n{_JSON_INSTRUCTION}"}]
+        for p in image_paths[: max(1, self.max_images)]:
+            content.append({"type": "image_url", "image_url": {"url": _data_uri(p)}})
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": SYSTEM_POLICY},
+                {"role": "user", "content": content},
+            ],
+            "max_tokens": self.max_tokens,
+            "temperature": self.temperature,
+            "enable_thinking": self.enable_thinking,
+            "chat_template_kwargs": {"enable_thinking": self.enable_thinking},
+        }
+        r = self._post("/chat/completions", payload)
+        r.raise_for_status()
+        data = r.json()
+        self.last_raw = data
+        msg = (data.get("choices") or [{}])[0].get("message", {})
+        return _parse_judgment(msg.get("content") or "", mode, msg.get("reasoning_content") or "", track)
+
+    def chat_text(self, system: str, user: str, max_tokens: int = 200) -> str:
+        """Plain text→text call (used by the eval cross-check judge; no images)."""
+        if not self.available:
+            raise RuntimeError(f"Unsloth Gemma unavailable: {self._load_error}")
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "max_tokens": max_tokens, "temperature": 0.0,
+            "enable_thinking": False, "chat_template_kwargs": {"enable_thinking": False},
+        }
+        r = self._post("/chat/completions", payload)
+        r.raise_for_status()
+        return (r.json().get("choices") or [{}])[0].get("message", {}).get("content") or ""
 
 
 def _data_uri(path: str | Path) -> str:

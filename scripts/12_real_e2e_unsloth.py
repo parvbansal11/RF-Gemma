@@ -153,7 +153,9 @@ def main() -> None:
         hit = action_hit(j, seq.action)
         hits += int(hit)
 
-        fc = classify_sequence(reasoner, seq, pack.csi_spec_path, candidates) if available else {
+        # Forced choice needs the HTTP vision reasoner; smoke has no model endpoint.
+        fc_capable = available and hasattr(reasoner, "model") and hasattr(reasoner, "_post")
+        fc = classify_sequence(reasoner, seq, pack.csi_spec_path, candidates) if fc_capable else {
             "id": f"{seq.scene}/{seq.subject}/{seq.action}", "true": seq.action, "pred": None,
             "correct": False, "raw": "(model unavailable)"}
         fc_rows.append(fc)

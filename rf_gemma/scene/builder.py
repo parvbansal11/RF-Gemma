@@ -11,7 +11,7 @@ from rf_gemma.data.mmfi_loader import MMFiSequence
 from rf_gemma.scene.physics import compute_physics_card
 from rf_gemma.scene.projectors import render_depth, render_points
 from rf_gemma.scene.rf_video import build_rf_frame_strip
-from rf_gemma.scene.skeleton3d import render_skeleton_frame
+from rf_gemma.scene.skeleton3d import render_skeleton_frame, render_skeleton_strip_tiled
 from rf_gemma.scene.spectrogram import save_spectrogram, save_temporal_strip, wrong_spectrogram
 from rf_gemma.schemas import SceneMeta, ScenePack, ensure_dir
 
@@ -50,6 +50,8 @@ class SceneBuilder:
         gt = seq.load_gt()[start:end]
         mid = gt[len(gt) // 2]
         skel_path = render_skeleton_frame(mid, out / "skeleton3d.png")
+        # temporal KP strip = the oracle rolling-buffer input (labelled oracle; not hero)
+        skel_strip_path = render_skeleton_strip_tiled(gt, out / "skeleton_strip.png", n_panels=6)
         kp_path = out / "kp3d.npy"
         np.save(kp_path, gt)
 
@@ -82,6 +84,7 @@ class SceneBuilder:
             csi_spec_path=str(spec_path),
             csi_strip_paths=[str(p) for p in strip_paths],
             skeleton_path=str(skel_path),
+            skeleton_strip_path=str(skel_strip_path),
             kp3d_path=str(kp_path),
             depth_path=depth_path,
             mmwave_path=mmwave_path,
